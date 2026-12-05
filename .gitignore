@@ -1,0 +1,40 @@
+# Environment & Secrets (Never commit credentials!)
+.env
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+
+# Local database fallbacks
+*.json
+!mcp_config.json
+
+# IDE & Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Large archives & datasets (>100MB exceeds GitHub limit)
+archive.zip
+*.zip
+*.tar.gz
+
+# Test temporary crops
+static/samples/test_*.jpg
+static/samples/crop_*.jpg
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Virtual environments
+.venv/
+.venv311/
+venv/
+
+# Pre-change backups
+_backup_before_home/

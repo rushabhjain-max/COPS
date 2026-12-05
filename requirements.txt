@@ -1,0 +1,24 @@
+# Core Web Framework & Server
+fastapi>=0.110.0
+uvicorn[standard]>=0.28.0
+python-multipart>=0.0.9
+python-dotenv>=1.0.0
+httpx>=0.27.0
+
+# Database & Cloud Connectivity
+pymongo>=4.6.0
+dnspython>=2.6.0
+
+# Computer Vision & Deep Learning (CPU-optimized ONNX Runtime / OpenCV)
+opencv-python>=4.8.0
+numpy>=1.24.0,<2.0.0
+pillow>=10.0.0
+
+# Machine Learning & Geospatial Analytics (Crime Risk & Spatial Indexing)
+scikit-learn>=1.3.0
+pandas>=2.0.0
+scipy>=1.10.0
+xgboost>=2.0.0
+
+# AI Situational Analysis (Optional LLM Integration)
+groq>=0.9.0

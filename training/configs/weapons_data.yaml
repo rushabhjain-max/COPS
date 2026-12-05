@@ -1,0 +1,20 @@
+# COPS-4 Weapon Detection Dataset Configuration
+# Standard YOLO dataset definition for threat surveillance (Guns & Knives Kaggle Dataset)
+
+path: d:/College major project/cops v4/training/datasets/cops_weapons
+train: train/images
+val: valid/images
+test: test/images
+
+# Class count & names (Matches Kaggle weapon-yolo.ipynb)
+nc: 2
+names:
+  0: knife
+  1: pistol
+
+# Category aliases for HUD & alert logging
+metadata:
+  version: "4.2.0"
+  description: "COPS-4 Kaggle Guns & Knives Threat Detection Dataset"
+  source: "iqmansingh/guns-knives-object-detection"
+  author: "COPS AI Core"

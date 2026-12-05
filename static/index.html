@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>COPS Surveillance Camera Wall & Face Recognition</title>
+  <!-- Data URI favicon to eliminate 404 error -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚨</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css?v=4.2">
+  <link rel="stylesheet" href="/static/dashboard-nav.css?v=1">
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-left">
+      <div class="logo-icon">🚨</div>
+      <div>
+        <h1>COPS Multi-Camera Surveillance Wall</h1>
+        <p class="subtitle">Database: <strong class="db-tag" id="current-db-name">cops_new</strong> &bull; Table: <strong class="db-tag">watchlist</strong> &bull; <span class="weapon-scan-indicator">🛡️ Weapon Scanner</span> &bull; <span style="color: #58a6ff; font-weight: 600;">👁️ Cornea / Ocular Biometrics</span> &bull; <span style="color: #7ee787; font-weight: 600;">👤 Full Body Detection</span></p>
+      </div>
+    </div>
+    <div class="header-right">
+      <a href="/crime-map" class="btn btn-secondary" style="margin-right: 8px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; font-size: 13px;">🗺️ Crime Danger Map</a>
+      <button id="btn-open-add-camera" class="btn btn-primary" style="margin-right: 12px;">+ Add Camera Feed</button>
+      <div id="db-status-badge" class="status-pill status-connecting">
+        <span class="status-dot"></span>
+        <span id="db-status-text">Checking Database...</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Database alert notification if Atlas credentials need check -->
+  <div id="db-warning-banner" class="db-banner hidden">
+    <span class="banner-icon">ℹ️</span>
+    <span id="db-warning-text" style="flex: 1;"></span>
+    <button id="btn-dismiss-db-banner" style="background: transparent; border: none; color: inherit; font-size: 18px; cursor: pointer; padding: 0 4px;">&times;</button>
+  </div>
+
+  <main class="main-container">
+    <!-- Left Column: Camera Wall Grid -->
+    <section class="card camera-card">
+      <div class="card-header">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <h2>Surveillance Camera Wall</h2>
+          <span class="cam-count-badge" id="active-cams-count">1 Active Feed</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <div class="grid-controls">
+            <span class="ctrl-label">Grid:</span>
+            <button class="btn btn-sm btn-outline grid-btn" data-grid="1x1">1x1</button>
+            <button class="btn btn-sm btn-outline grid-btn active" data-grid="2x2">2x2</button>
+            <button class="btn btn-sm btn-outline grid-btn" data-grid="3x3">3x3</button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <label for="select-weapon-sensitivity" class="ctrl-label" title="Detection sensitivity threshold">🛡️ Sensitivity:</label>
+            <select id="select-weapon-sensitivity" class="form-select-sm" style="background: #161b22; color: #58a6ff; border: 1px solid #30363d; border-radius: 4px; padding: 3px 6px; font-size: 11px;">
+              <option value="0.30">Sensitive (30% - Props / Staged)</option>
+              <option value="0.42" selected>Balanced Precision (42% - Anti-False-Alarm)</option>
+              <option value="0.52">Strict Filtering (52%)</option>
+              <option value="0.65">Maximum Precision (65% - Strict)</option>
+            </select>
+            <button id="btn-open-weapon-test" class="btn btn-sm btn-secondary" style="font-size: 11px; padding: 4px 8px;">🔍 Test Weapons</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dynamic Camera Wall Grid Container -->
+      <div id="camera-wall-grid" class="camera-wall-grid grid-2x2">
+        <!-- Default Primary Webcam Tile (pre-rendered) -->
+        <div class="camera-tile" id="tile-cam_default" data-cam-id="cam_default" data-cam-type="webcam">
+          <div class="tile-header">
+            <div class="tile-title">
+              <span class="tile-icon">💻</span>
+              <span class="tile-name">Laptop / Primary Webcam</span>
+            </div>
+            <div class="tile-badges">
+              <div class="motion-pill motion-idle" id="motion-badge-cam_default">
+                <span class="motion-dot"></span>
+                <span class="motion-text">Waiting</span>
+              </div>
+              <button class="btn-tile-focus" title="Toggle Fullscreen Focus" onclick="toggleFocusCamera('cam_default')">⛶</button>
+            </div>
+          </div>
+
+          <div class="tile-video-wrapper">
+            <video id="webcam-cam_default" autoplay playsinline muted></video>
+            <canvas id="overlay-cam_default"></canvas>
+            <div id="placeholder-cam_default" class="camera-placeholder">
+              <div class="placeholder-icon">📷</div>
+              <p>Webcam is currently off</p>
+              <button class="btn btn-primary btn-sm" onclick="startPrimaryWebcam()">Start Webcam</button>
+            </div>
+            <div id="hold-banner-cam_default" class="scan-hold-banner hidden">
+              <span>🎯 TARGET IDENTIFIED ON THIS FEED</span>
+            </div>
+          </div>
+
+          <div class="tile-footer">
+            <button class="btn btn-sm btn-secondary" id="btn-toggle-cam_default" onclick="togglePrimaryWebcam()">Stop Webcam</button>
+            <button class="btn btn-sm btn-primary hidden" id="btn-resume-cam_default" onclick="resumeCameraScan('cam_default')">Resume Scan</button>
+            <span class="tile-stat" id="stat-cam_default">0 px motion</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- High Priority Alert Banner when watched player is detected -->
+      <div id="match-alert-box" class="match-alert-box alert-flashing hidden">
+        <div class="alert-icon">⚠️</div>
+        <div class="alert-details">
+          <div class="alert-title">🚨 TARGET IDENTIFIED: <span id="match-name">--</span> (<span id="match-cam-name">--</span>)</div>
+          <div class="alert-sub" id="match-info">--</div>
+        </div>
+        <div class="alert-score" id="match-confidence">0%</div>
+      </div>
+    </section>
+
+    <!-- Right Column: Add to Watchlist & Watchlist Table -->
+    <section class="card management-card">
+      <div class="card-header">
+        <h2>Add Player to Watchlist Table</h2>
+      </div>
+
+      <form id="upload-form" class="upload-form">
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="person-name">Player Name *</label>
+            <input type="text" id="person-name" placeholder="e.g. John Doe / Player #7" required>
+          </div>
+          <div class="form-group flex-2">
+            <label for="person-details">Player Info / Alert Details</label>
+            <input type="text" id="person-details" placeholder="e.g. Banned Player, VIP, Team Blue, Suspect">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Player Face Image *</label>
+          <div class="file-dropzone" id="dropzone">
+            <input type="file" id="person-file" accept="image/*" required>
+            <div id="dropzone-content">
+              <span class="upload-icon">📁</span>
+              <p>Drag & drop photo here or <strong>browse</strong></p>
+              <small>Front-facing, clear image recommended</small>
+            </div>
+            <img id="image-preview" class="image-preview hidden" alt="Preview">
+          </div>
+        </div>
+
+        <button type="submit" id="btn-submit" class="btn btn-primary btn-block">
+          <span id="btn-submit-text">Add Player to Watchlist Table</span>
+        </button>
+      </form>
+
+      <!-- Watchlist Table (cops_new.watchlist) -->
+      <div class="table-section">
+        <div class="table-header-row">
+          <h3>Watchlist Table (<span id="persons-count">0</span> Players)</h3>
+          <button id="btn-refresh-persons" class="btn btn-sm btn-outline">Refresh</button>
+        </div>
+
+        <div class="table-responsive">
+          <table class="simple-table" id="persons-table">
+            <thead>
+              <tr>
+                <th style="width: 55px;">Photo</th>
+                <th>Player Name</th>
+                <th>Info</th>
+                <th style="width: 85px;">Status</th>
+                <th style="width: 65px;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="persons-tbody">
+              <tr>
+                <td colspan="5" class="table-empty">No players on watchlist yet. Add someone above.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Tactical 2D Floorplan & Suspect Trajectory Heatmap Section -->
+  <section class="card trajectory-card" id="trajectory-section">
+    <div class="card-header">
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <h2>🗺️ Tactical 2D Floorplan &amp; Suspect Trajectory Heatmap</h2>
+        <span class="trajectory-radar-badge">
+          <span class="radar-dot"></span>
+          <span id="trajectory-status-text">RADAR ACTIVE &bull; TRACKING</span>
+        </span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <label for="select-suspect-track" class="ctrl-label" style="font-size: 11px;">🎯 Track Suspect:</label>
+        <select id="select-suspect-track" class="form-select-sm" style="background: #161b22; color: #58a6ff; border: 1px solid #30363d; border-radius: 4px; padding: 3px 8px; font-size: 11px; max-width: 250px;">
+          <option value="auto">🔥 Auto-Follow Latest Active Threat</option>
+        </select>
+        <button id="btn-replay-trajectory" class="btn btn-sm btn-primary" title="Animate Suspect Path Replay" style="font-size: 11px; padding: 4px 10px;">▶ Replay Path</button>
+        <button id="btn-simulate-trajectory" class="btn btn-sm btn-secondary" title="Simulate Armed Suspect Pursuit for Demo/Viva" style="font-size: 11px; padding: 4px 10px; border-color: #ff9100; color: #ffab40;">⚡ Demo Pursuit</button>
+        <button id="btn-refresh-trajectory" class="btn btn-sm btn-outline" style="font-size: 11px; padding: 4px 8px;">🔄 Refresh</button>
+      </div>
+    </div>
+
+    <div class="trajectory-dashboard-grid">
+      <!-- 2D Blueprint Floorplan Canvas & Tactical Layout -->
+      <div class="blueprint-container">
+        <div class="blueprint-hud-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+          <div style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap;">
+            <div class="hud-stat"><span class="hud-label">SURVEILLANCE MATRIX:</span> <span class="hud-val" id="hud-facility-title">DYNAMIC MULTI-CAMERA GRID</span></div>
+            <div class="hud-stat"><span class="hud-label">ACTIVE NODES:</span> <span class="hud-val" id="hud-zones-count">1 ZONE ACTIVE</span></div>
+            <div class="hud-stat"><span class="hud-label">THREAT STATUS:</span> <span class="hud-val-alert" id="hud-active-threat-zone">ALL ZONES SECURE</span></div>
+          </div>
+          <div style="display: flex; gap: 6px; align-items: center;">
+            <button id="btn-auto-arrange-floorplan" class="btn btn-sm btn-outline" title="Auto-distribute cameras into clean architectural zones" style="font-size: 10px; padding: 3px 8px;">📐 Auto-Arrange</button>
+            <button id="btn-edit-floorplan" class="btn btn-sm btn-outline" title="Toggle Drag & Drop to position camera nodes" style="font-size: 10px; padding: 3px 8px;">✥ Drag Nodes</button>
+            <button id="btn-add-camera-quick" class="btn btn-sm btn-primary" title="Connect another camera or mobile phone" style="font-size: 10px; padding: 3px 8px;">+ Add Cam</button>
+          </div>
+        </div>
+
+        <div class="blueprint-canvas-wrapper" id="blueprint-wrapper">
+          <!-- Tactical SVG Architectural Blueprint Layout -->
+          <svg id="blueprint-svg" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet" class="blueprint-svg">
+            <defs>
+              <!-- Grid Pattern -->
+              <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(47, 129, 247, 0.08)" stroke-width="1"/>
+              </pattern>
+              <!-- Glowing Marker Gradient for Normal Path -->
+              <linearGradient id="pathGradientCyan" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#00e5ff" stop-opacity="0.8"/>
+                <stop offset="100%" stop-color="#2f81f7" stop-opacity="0.9"/>
+              </linearGradient>
+              <!-- Glowing Marker Gradient for Armed Threat Path -->
+              <linearGradient id="pathGradientRed" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ff1744" stop-opacity="0.95"/>
+                <stop offset="100%" stop-color="#ff9100" stop-opacity="0.95"/>
+              </linearGradient>
+              <!-- Arrowhead Markers -->
+              <marker id="arrow-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#ff1744" />
+              </marker>
+              <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#00e5ff" />
+              </marker>
+              <!-- Glow Filters -->
+              <filter id="glow-red" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="3.5" result="blur" />
+                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+              </filter>
+              <filter id="glow-cyan" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="3" result="blur" />
+                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+              </filter>
+            </defs>
+
+            <!-- Blueprint Background Grid -->
+            <rect width="1000" height="600" fill="#070b12"/>
+            <rect width="1000" height="600" fill="url(#grid)"/>
+
+            <!-- Facility Outer Walls -->
+            <rect id="blueprint-outer-wall" x="40" y="40" width="920" height="520" rx="8" fill="rgba(14, 21, 33, 0.75)" stroke="#1f334d" stroke-width="3"/>
+
+            <!-- DYNAMIC LAYER 1: Dynamic Architectural Rooms & Sectors -->
+            <g id="layer-dynamic-rooms"></g>
+
+            <!-- DYNAMIC LAYER 2: Inter-Zone Connecting Corridors & Walkway Guides -->
+            <g id="layer-corridors"></g>
+
+            <!-- DYNAMIC LAYER 3: Trajectory Paths (SVG polyline / path) -->
+            <g id="layer-trajectory-paths"></g>
+
+            <!-- DYNAMIC LAYER 4: Camera Nodes & Radar Sweep Beacons -->
+            <g id="layer-camera-nodes"></g>
+
+            <!-- DYNAMIC LAYER 5: Waypoint Pins & Animated Drone Marker -->
+            <g id="layer-trajectory-waypoints"></g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Right Column: Suspect Intelligence & Breadcrumb Waypoint Feed -->
+      <div class="trajectory-intel-panel">
+        <div class="intel-card-header">
+          <h3>Suspect Movement Intelligence</h3>
+          <span class="threat-status-tag" id="intel-threat-status">NORMAL</span>
+        </div>
+
+        <!-- Target Suspect Dossier Mini-Card -->
+        <div class="target-suspect-profile" id="target-suspect-profile">
+          <div class="profile-avatar-wrapper">
+            <img id="intel-suspect-avatar" src="/static/placeholder.png" alt="Suspect">
+            <span class="armed-badge hidden" id="intel-armed-badge">ARMED</span>
+          </div>
+          <div class="profile-details">
+            <h4 id="intel-suspect-name">No Threat Track Selected</h4>
+            <div class="profile-meta-row">
+              <span class="meta-label">Origin:</span>
+              <span class="meta-val" id="intel-origin-cam">--</span>
+            </div>
+            <div class="profile-meta-row">
+              <span class="meta-label">Current:</span>
+              <span class="meta-val highlight" id="intel-current-cam">--</span>
+            </div>
+            <div class="profile-meta-row">
+              <span class="meta-label">Transit Time:</span>
+              <span class="meta-val" id="intel-transit-time">--</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Breadcrumb Waypoint Timeline List -->
+        <div class="waypoint-timeline-container">
+          <div class="timeline-header">
+            <h4>Breadcrumb Chronology (<span id="waypoint-count">0</span> Sightings)</h4>
+          </div>
+          <div class="waypoint-timeline-list" id="waypoint-timeline-list">
+            <div class="timeline-empty">Awaiting weapon detection or watchlist target sighting to plot multi-camera trajectory.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Bottom Section: Generated Alerts Table -->
+  <section class="card logs-card">
+    <div class="card-header">
+      <h2>Generated Alerts Table (cops_new.alerts)</h2>
+      <div style="display: flex; gap: 8px;">
+        <button id="btn-refresh-alerts" class="btn btn-sm btn-outline">Refresh Alerts</button>
+        <button id="btn-clear-logs" class="btn btn-sm btn-danger">Clear Alerts</button>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="simple-table" id="logs-table">
+        <thead>
+          <tr>
+            <th style="width: 140px;">Alert Timestamp</th>
+            <th style="width: 60px;">Snapshot</th>
+            <th style="width: 150px;">Camera Source</th>
+            <th>Detected Player</th>
+            <th>Confidence</th>
+            <th>Player Info</th>
+            <th>Alert Type</th>
+          </tr>
+        </thead>
+        <tbody id="logs-tbody">
+          <tr>
+            <td colspan="7" class="table-empty">No alerts triggered yet. Movement + watched player detection will generate alerts here.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Emergency Armed Threat Detected Modal -->
+  <div id="weapon-alert-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-threat-card" style="max-width: 500px; border: 2px solid #ff1744; box-shadow: 0 0 30px rgba(255, 23, 68, 0.4);">
+      <div class="modal-header" style="background: rgba(255, 23, 68, 0.15); border-bottom: 1px solid rgba(255, 23, 68, 0.3);">
+        <div class="modal-title-row">
+          <span class="modal-alert-icon" style="animation: pulse-weapon 0.8s infinite alternate;">🚨</span>
+          <div>
+            <h3 style="color: #ff1744;">CRITICAL ARMED THREAT DETECTED</h3>
+            <p class="modal-subtitle" style="color: #ff80ab;">Visual Weapon Recognition Triggered</p>
+          </div>
+        </div>
+        <button id="btn-close-weapon-modal" class="modal-close-btn">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div style="text-align: center; margin-bottom: 14px;">
+          <img id="modal-weapon-img" style="max-width: 100%; max-height: 220px; border-radius: 6px; border: 2px solid #ff1744; object-fit: contain; background: #000;" alt="Weapon Threat Snapshot">
+        </div>
+
+        <div class="modal-info-box" style="border-color: rgba(255, 23, 68, 0.4);">
+          <div class="info-row">
+            <span class="info-label">Weapon Classification:</span>
+            <span id="modal-weapon-type" class="info-val strong" style="color: #ff1744;">--</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Detection Confidence:</span>
+            <span id="modal-weapon-confidence" class="badge-weapon-alert">--</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Camera Location:</span>
+            <span id="modal-weapon-cam" class="info-val strong" style="color: #58a6ff;">--</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Security Protocol:</span>
+            <span class="status-paused-tag" style="background: rgba(255, 23, 68, 0.2); color: #ff1744; border-color: #ff1744;">⚠️ ARMED THREAT CONFIRMED</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="display: flex; gap: 10px;">
+        <button id="btn-resume-weapon" class="btn btn-primary btn-block" style="background: #d50000; border-color: #ff1744;">Acknowledge &amp; Resume Surveillance</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Visual Popup Alert Modal (No Noise, Clean Popup Alert) -->
+  <div id="alert-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title-row">
+          <span class="modal-alert-icon">🚨</span>
+          <div>
+            <h3>WATCHLIST TARGET IDENTIFIED</h3>
+            <p class="modal-subtitle">Similar Facial Structure & Biometrics Detected</p>
+          </div>
+        </div>
+        <button id="btn-modal-close" class="modal-close-btn">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="comparison-grid">
+          <div class="comparison-card">
+            <span class="comp-label">Live Camera Match</span>
+            <img id="modal-live-img" class="comp-img" alt="Live Match">
+          </div>
+          <div class="comparison-card">
+            <span class="comp-label">Registered Target Photo</span>
+            <img id="modal-registered-img" class="comp-img" alt="Registered Photo">
+          </div>
+        </div>
+
+        <div class="modal-info-box">
+          <div class="info-row">
+            <span class="info-label">Identified Person:</span>
+            <span id="modal-person-name" class="info-val strong">--</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Camera Source:</span>
+            <span id="modal-camera-name" class="info-val strong" style="color: #58a6ff;">--</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Facial Structure Match:</span>
+            <span id="modal-confidence" class="badge-confidence">--</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Player Info / Details:</span>
+            <span id="modal-details" class="info-val">--</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Surveillance Status:</span>
+            <span class="status-paused-tag">⚠️ SCAN HELD ON THIS FEED</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btn-modal-resume" class="btn btn-primary btn-block">Resume Active Scanning</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Camera Feed Modal -->
+  <div id="add-camera-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width: 580px;">
+      <div class="modal-header">
+        <div class="modal-title-row">
+          <span class="modal-alert-icon">📹</span>
+          <div>
+            <h3>Add Surveillance Camera Feed</h3>
+            <p class="modal-subtitle">Connect Laptop/USB Webcams, Mobile Phones, or CCTV IP Streams</p>
+          </div>
+        </div>
+        <button id="btn-close-add-camera" class="modal-close-btn">&times;</button>
+      </div>
+
+      <!-- Tabs Navigation -->
+      <div class="tab-nav">
+        <button class="tab-btn active" data-tab="tab-mobile">📱 Mobile Phone</button>
+        <button class="tab-btn" data-tab="tab-cctv">📹 CCTV / IP Stream</button>
+        <button class="tab-btn" data-tab="tab-webcam">💻 USB / Laptop Cam</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Tab 1: Mobile Phone Camera -->
+        <div id="tab-mobile" class="tab-content active">
+          <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 14px;">
+            Turn any iPhone or Android phone into an HD wireless surveillance camera! Open the link or scan the QR code on your phone:
+          </p>
+
+          <div class="mobile-connect-box">
+            <div id="mobile-qr-code" class="qr-container">
+              <!-- Dynamically generated SVG QR code -->
+            </div>
+            <div class="mobile-instructions">
+              <label style="font-size: 11px; text-transform: uppercase; color: var(--text-secondary);">Direct Mobile Link:</label>
+              <div class="url-copy-row">
+                <input type="text" id="input-mobile-url" readonly class="code-input">
+                <button class="btn btn-sm btn-secondary" onclick="copyMobileUrl()">Copy</button>
+              </div>
+              <small style="color: #8b949e; margin-top: 6px; display: block;">Phone must be connected to the same Wi-Fi network.</small>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-top: 14px;">
+            <label>Camera Label / Location</label>
+            <input type="text" id="mobile-cam-name" placeholder="e.g. Entrance Mobile Cam, Hallway Phone" value="Mobile Phone Camera">
+          </div>
+
+          <div class="form-group" style="margin-top: 10px;">
+            <label>Facility Zone / Room Name</label>
+            <input type="text" id="mobile-cam-zone" placeholder="e.g. Central Corridor, Main Concourse, Lab 1" value="Zone: Mobile Transit Node">
+          </div>
+
+          <button class="btn btn-primary btn-block" style="margin-top: 12px;" onclick="addMobileCameraFeed()">+ Add Mobile Camera to Wall</button>
+        </div>
+
+        <!-- Tab 2: CCTV / IP Camera Stream -->
+        <div id="tab-cctv" class="tab-content">
+          <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 14px;">
+            Connect RTSP or HTTP MJPEG surveillance cameras (e.g., IP Webcam app, CCTV DVR, Hikvision, Dahua).
+          </p>
+
+          <div class="form-group">
+            <label>Camera Name / Location *</label>
+            <input type="text" id="cctv-name" placeholder="e.g. Gate 1 CCTV, Parking Lot Camera" required>
+          </div>
+
+          <div class="form-group" style="margin-top: 10px;">
+            <label>Facility Zone / Room Name</label>
+            <input type="text" id="cctv-zone" placeholder="e.g. East Perimeter, Secure Vault, Server Room" value="Zone: CCTV Perimeter">
+          </div>
+
+          <div class="form-group" style="margin-top: 10px;">
+            <label>Stream URL (RTSP or HTTP MJPEG) *</label>
+            <input type="text" id="cctv-url" placeholder="e.g. http://192.168.1.50:8080/video or rtsp://..." required>
+            <small style="color: var(--text-secondary); margin-top: 4px;">Tip: You can use the free Android/iOS app 'IP Webcam' to test with an instant stream URL like <code>http://192.168.x.x:8080/video</code>.</small>
+          </div>
+
+          <button class="btn btn-primary btn-block" style="margin-top: 14px;" onclick="addCctvCameraFeed()">Connect & Add CCTV Feed</button>
+        </div>
+
+        <!-- Tab 3: USB / Built-in Webcam -->
+        <div id="tab-webcam" class="tab-content">
+          <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 14px;">
+            Add an additional USB webcam or external camera connected to this computer.
+          </p>
+
+          <div class="form-group">
+            <label>Select Connected Camera</label>
+            <select id="select-webcam-device" class="form-select"></select>
+          </div>
+
+          <div class="form-group" style="margin-top: 10px;">
+            <label>Camera Label</label>
+            <input type="text" id="webcam-cam-name" placeholder="e.g. Secondary USB Camera">
+          </div>
+
+          <div class="form-group" style="margin-top: 10px;">
+            <label>Facility Zone / Room Name</label>
+            <input type="text" id="webcam-cam-zone" placeholder="e.g. Reception Desk, Main Lobby" value="Zone: USB Workstation">
+          </div>
+
+          <button class="btn btn-primary btn-block" style="margin-top: 14px;" onclick="addUsbWebcamFeed()">+ Add USB Camera to Wall</button>
+        </div>
+      </div>
+    </div>
+  <!-- Real Weapon Image Testing Modal -->
+  <div id="weapon-test-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width: 640px;">
+      <div class="modal-header">
+        <div class="modal-title-row">
+          <span class="modal-alert-icon">🛡️</span>
+          <div>
+            <h3>AI Weapon Detection Verification</h3>
+            <p class="modal-subtitle">Real-World Threat Verification (Guns, Pistols, Knives, Blades)</p>
+          </div>
+        </div>
+        <button id="btn-close-weapon-test" class="modal-close-btn">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 12px;">
+          Click any real-life weapon photo from the dataset or upload your own to test AI scanning:
+        </p>
+
+        <!-- Pre-loaded Real Weapon Samples -->
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px;">
+          <button type="button" class="btn-sample-weapon" onclick="testSampleWeapon('/static/samples/pistol_sample_1.jpg')">
+            <img src="/static/samples/pistol_sample_1.jpg" alt="Pistol 1" style="width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px;">
+            <span style="font-size: 11px; display: block; margin-top: 4px; color: #fff;">🔫 Pistols</span>
+          </button>
+          <button type="button" class="btn-sample-weapon" onclick="testSampleWeapon('/static/samples/pistol_sample_2.jpg')">
+            <img src="/static/samples/pistol_sample_2.jpg" alt="Pistol 2" style="width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px;">
+            <span style="font-size: 11px; display: block; margin-top: 4px; color: #fff;">🔫 Handgun</span>
+          </button>
+          <button type="button" class="btn-sample-weapon" onclick="testSampleWeapon('/static/samples/knife_sample_1.jpg')">
+            <img src="/static/samples/knife_sample_1.jpg" alt="Knife 1" style="width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px;">
+            <span style="font-size: 11px; display: block; margin-top: 4px; color: #fff;">🔪 Hunting Knife</span>
+          </button>
+          <button type="button" class="btn-sample-weapon" onclick="testSampleWeapon('/static/samples/knife_sample_2.jpg')">
+            <img src="/static/samples/knife_sample_2.jpg" alt="Knife 2" style="width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px;">
+            <span style="font-size: 11px; display: block; margin-top: 4px; color: #fff;">🔪 Combat Knife</span>
+          </button>
+        </div>
+
+        <!-- Custom Upload Option -->
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label style="font-size: 12px; font-weight: 600; color: #c9d1d9;">Or Upload Any Real Weapon Image:</label>
+          <input type="file" id="input-test-weapon-file" accept="image/*" style="font-size: 12px; margin-top: 4px;">
+        </div>
+
+        <!-- Result Canvas Display -->
+        <div id="weapon-test-result-wrapper" style="position: relative; background: #010409; border: 1px solid #30363d; border-radius: 6px; overflow: hidden; min-height: 220px; display: flex; justify-content: center; align-items: center;">
+          <img id="weapon-test-img" style="max-width: 100%; max-height: 360px; object-fit: contain; display: none;" alt="Weapon Test">
+          <canvas id="weapon-test-canvas" style="position: absolute; inset: 0; pointer-events: none; width: 100%; height: 100%;"></canvas>
+          <div id="weapon-test-placeholder" style="color: var(--text-secondary); font-size: 13px;">
+            Select a sample above or upload an image to run AI detection
+          </div>
+        </div>
+
+        <div id="weapon-test-summary" style="margin-top: 12px; font-size: 13px; font-weight: 600; color: #fff;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=4.3"></script>
+  <script src="/static/dashboard-nav.js?v=1"></script>
+</body>
+</html>

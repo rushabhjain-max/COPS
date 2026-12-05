@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>C.O.P.S. v4.0 | Crime Optimization &amp; Predictive Surveillance</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0d1117; --panel: #161b22; --panel-2: #1c232d; --border: #30363d;
+      --text: #e6edf3; --muted: #8b949e; --blue: #58a6ff; --green: #7ee787; --red: #f85149; --amber: #d29922;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); line-height: 1.55; }
+    a { color: inherit; text-decoration: none; }
+
+    /* Sidebar */
+    .sidebar {
+      position: fixed; top: 0; left: 0; bottom: 0; width: 230px; background: var(--panel);
+      border-right: 1px solid var(--border); padding: 20px 14px; display: flex; flex-direction: column; gap: 4px; z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px; }
+    .brand .logo { font-size: 26px; }
+    .brand b { font-size: 16px; letter-spacing: .5px; }
+    .brand small { display: block; color: var(--muted); font-size: 11px; }
+    .sidebar .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; padding: 14px 10px 6px; }
+    .sidebar a.link { display: block; padding: 9px 12px; border-radius: 8px; font-size: 14px; color: var(--muted); }
+    .sidebar a.link:hover { background: var(--panel-2); color: var(--text); }
+    .sidebar a.link.active { background: rgba(88,166,255,.14); color: var(--blue); font-weight: 600; }
+    .sidebar .cta { margin-top: auto; background: var(--blue); color: #0d1117; text-align: center; padding: 11px; border-radius: 8px; font-weight: 700; font-size: 14px; }
+
+    /* Content */
+    main { margin-left: 230px; padding: 0 48px 60px; max-width: 1280px; }
+    section { padding-top: 56px; scroll-margin-top: 10px; }
+    .hero { padding-top: 64px; }
+    .eyebrow { color: var(--blue); font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; }
+    h1 { font-size: 44px; line-height: 1.15; margin: 12px 0 16px; font-weight: 800; }
+    h1 span { color: var(--blue); }
+    .lead { color: var(--muted); font-size: 17px; max-width: 720px; }
+    .hero-actions { display: flex; gap: 12px; margin-top: 26px; flex-wrap: wrap; }
+    .btn { padding: 12px 20px; border-radius: 8px; font-weight: 600; font-size: 14px; border: 1px solid var(--border); background: var(--panel); }
+    .btn:hover { border-color: var(--blue); }
+    .btn.primary { background: var(--blue); color: #0d1117; border-color: var(--blue); }
+
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-top: 36px; }
+    .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+    .stat .v { font-family: 'JetBrains Mono', monospace; font-size: 26px; font-weight: 700; }
+    .stat .k { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--amber); margin-right: 6px; }
+    .dot.on { background: var(--green); } .dot.off { background: var(--red); }
+
+    h2 { font-size: 26px; margin-bottom: 6px; }
+    .sub { color: var(--muted); margin-bottom: 22px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 22px; display: flex; flex-direction: column; gap: 8px; transition: border-color .15s, transform .15s; }
+    a.card:hover { border-color: var(--blue); transform: translateY(-2px); }
+    .card .ic { font-size: 28px; }
+    .card h3 { font-size: 17px; }
+    .card p { color: var(--muted); font-size: 14px; }
+    .card .go { margin-top: auto; padding-top: 8px; color: var(--blue); font-size: 13px; font-weight: 600; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .tag { font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 4px 9px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); }
+    footer { margin-top: 60px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--border); padding-top: 18px; }
+
+    @media (max-width: 860px) {
+      .sidebar { position: static; width: auto; flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--border); }
+      .sidebar .label, .sidebar .cta { display: none; }
+      main { margin-left: 0; padding: 0 20px 40px; }
+      h1 { font-size: 32px; }
+    }
+  </style>
+</head>
+<body>
+
+  <aside class="sidebar">
+    <div class="brand"><span class="logo">🚨</span><div><b>C.O.P.S. v4.0</b><small>Predictive Surveillance</small></div></div>
+    <div class="label">Home</div>
+    <a class="link active" href="#home">Overview</a>
+    <a class="link" href="#features">Features</a>
+    <a class="link" href="#tech">Technology</a>
+    <div class="label">Open a feature</div>
+    <a class="link" href="/dashboard#wall">📹 Surveillance Wall</a>
+    <a class="link" href="/dashboard#watchlist">👁️ Watchlist &amp; Face Match</a>
+    <a class="link" href="/dashboard#floorplan">🗺️ Floorplan Trajectory</a>
+    <a class="link" href="/dashboard#alerts">🔔 Alerts Log</a>
+    <a class="link" href="/crime-map">📍 Crime Danger Map</a>
+    <a class="link" href="/mobile">📱 Mobile Camera</a>
+    <a class="cta" href="/dashboard">Open Dashboard</a>
+  </aside>
+
+  <main>
+    <section id="home" class="hero">
+      <div class="eyebrow">Crime Optimization &amp; Predictive Surveillance</div>
+      <h1>Real-time AI surveillance that <span>sees, tracks and predicts.</span></h1>
+      <p class="lead">C.O.P.S. combines multi-camera monitoring, weapon detection, biometric watchlist matching, floorplan trajectory tracking and a 3D crime danger map in one platform.</p>
+      <div class="hero-actions">
+        <a class="btn primary" href="/dashboard">Open Dashboard</a>
+        <a class="btn" href="/crime-map">View Crime Danger Map</a>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="v" id="st-db"><span class="dot"></span>...</div><div class="k">Database</div></div>
+        <div class="stat"><div class="v" id="st-cams">-</div><div class="k">Camera feeds</div></div>
+        <div class="stat"><div class="v" id="st-watch">-</div><div class="k">Watchlist entries</div></div>
+        <div class="stat"><div class="v" id="st-alerts">-</div><div class="k">Recent alerts</div></div>
+      </div>
+    </section>
+
+    <section id="features">
+      <h2>Features</h2>
+      <p class="sub">Each feature opens in its own section of the dashboard.</p>
+      <div class="grid">
+        <a class="card" href="/dashboard#wall"><div class="ic">📹</div><h3>Multi-Camera Surveillance Wall</h3><p>Monitor laptop and USB webcams, phone cameras via QR code, and CCTV RTSP/HTTP streams in 1x1, 2x2 or 3x3 grids.</p><div class="go">Open section →</div></a>
+        <a class="card" href="/dashboard#wall"><div class="ic">🔫</div><h3>Weapon Detection</h3><p>YOLOv11 + YOLOv8 ensemble for guns and knives, with confuser filtering and a 10-minute alert cooldown. Runs on the wall.</p><div class="go">Open section →</div></a>
+        <a class="card" href="/dashboard#watchlist"><div class="ic">👁️</div><h3>Watchlist &amp; Face Match</h3><p>Facial and masked-face periocular biometrics (YuNet + SFace) matched against the watchlist stored in MongoDB Atlas.</p><div class="go">Open section →</div></a>
+        <a class="card" href="/dashboard#floorplan"><div class="ic">🗺️</div><h3>Floorplan Trajectory Tracking</h3><p>Dynamic 2D floorplan with suspect trajectory heatmap across cameras, built on full-body detection.</p><div class="go">Open section →</div></a>
+        <a class="card" href="/dashboard#alerts"><div class="ic">🔔</div><h3>Alerts Log</h3><p>Every weapon and watchlist alert, saved to the alerts collection with time, camera and evidence.</p><div class="go">Open section →</div></a>
+        <a class="card" href="/crime-map"><div class="ic">📍</div><h3>Crime Danger Map</h3><p>3D Mapbox view with XGBoost spatio-temporal severity prediction for public and officer use.</p><div class="go">Open map →</div></a>
+        <a class="card" href="/mobile"><div class="ic">📱</div><h3>Mobile Camera Streaming</h3><p>Turn any phone into a wireless camera feed for the wall by scanning a QR code.</p><div class="go">Open page →</div></a>
+      </div>
+    </section>
+
+    <section id="tech">
+      <h2>Technology</h2>
+      <p class="sub">What powers the system.</p>
+      <div class="card">
+        <div class="tags">
+          <span class="tag">FastAPI</span><span class="tag">YOLOv11</span><span class="tag">YOLOv8</span><span class="tag">ONNX Runtime</span>
+          <span class="tag">OpenCV YuNet</span><span class="tag">SFace</span><span class="tag">XGBoost</span><span class="tag">Mapbox GL JS v3</span><span class="tag">MongoDB Atlas</span>
+        </div>
+      </div>
+    </section>
+
+    <footer>C.O.P.S. v4.0 &bull; Major Project Review</footer>
+  </main>
+
+  <script>
+    // Live status tiles (read-only, uses existing /api/status)
+    fetch('/api/status').then(r => r.json()).then(s => {
+      const ok = s.database && s.database.connected;
+      document.getElementById('st-db').innerHTML = '<span class="dot ' + (ok ? 'on' : 'off') + '"></span>' + (ok ? 'Connected' : 'Offline');
+      document.getElementById('st-cams').textContent = s.camera_count ?? '-';
+      document.getElementById('st-watch').textContent = s.watchlist_count ?? '-';
+      document.getElementById('st-alerts').textContent = s.recent_alerts_count ?? '-';
+    }).catch(() => { document.getElementById('st-db').innerHTML = '<span class="dot off"></span>Offline'; });
+
+    // Highlight sidebar link for the section in view
+    const links = [...document.querySelectorAll('.sidebar a.link[href^="#"]')];
+    const obs = new IntersectionObserver(es => es.forEach(e => {
+      if (e.isIntersecting) links.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id));
+    }), { rootMargin: '-40% 0px -55% 0px' });
+    links.forEach(l => { const t = document.querySelector(l.getAttribute('href')); if (t) obs.observe(t); });
+  </script>
+</body>
+</html>

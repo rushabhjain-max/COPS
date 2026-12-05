@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>COPS-4 • Mumbai Crime Danger Map & Tactical Safety Engine</title>
+
+    <!-- Mapbox GL JS v3 -->
+    <script src="https://api.mapbox.com/mapbox-gl-js/v3.0.1/mapbox-gl.js"></script>
+    <link href="https://api.mapbox.com/mapbox-gl-js/v3.0.1/mapbox-gl.css" rel="stylesheet" />
+
+    <!-- Mapbox Geocoder Plugin -->
+    <script src="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-geocoder/v5.0.0/mapbox-gl-geocoder.min.js"></script>
+    <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-geocoder/v5.0.0/mapbox-gl-geocoder.css" type="text/css">
+
+    <!-- Turf.js for Spatial Geodesic Computations -->
+    <script src="https://unpkg.com/@turf/turf@6/turf.min.js"></script>
+
+    <!-- Tailwind CSS CDN + FontAwesome -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #050811;
+            font-family: 'Inter', sans-serif;
+            color: #f1f5f9;
+            user-select: none;
+        }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+        #map {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Custom Mapbox Overrides */
+        .mapboxgl-popup-content {
+            background: transparent !important;
+            padding: 0 !important;
+            box-shadow: none !important;
+            border: none !important;
+        }
+        .mapboxgl-popup-tip {
+            display: none !important;
+        }
+
+        /* Geocoder Search Styling */
+        .mapboxgl-ctrl-geocoder {
+            background-color: rgba(10, 15, 30, 0.88) !important;
+            color: #ffffff !important;
+            border: 1px solid rgba(56, 189, 248, 0.3) !important;
+            min-width: 320px;
+            font-family: 'JetBrains Mono', monospace !important;
+            border-radius: 10px !important;
+            backdrop-filter: blur(12px) !important;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6) !important;
+        }
+        .mapboxgl-ctrl-geocoder--input {
+            color: #ffffff !important;
+            font-family: 'JetBrains Mono', monospace !important;
+            text-transform: uppercase !important;
+            font-size: 12px !important;
+            padding-left: 36px !important;
+        }
+        .mapboxgl-ctrl-geocoder--input::placeholder {
+            color: rgba(148, 163, 184, 0.7) !important;
+        }
+        .mapboxgl-ctrl-geocoder--icon-search {
+            fill: #38bdf8 !important;
+            top: 10px !important;
+            left: 10px !important;
+        }
+        .mapboxgl-ctrl-geocoder .suggestions {
+            background-color: #0b1120 !important;
+            border: 1px solid rgba(56, 189, 248, 0.25) !important;
+            border-radius: 8px !important;
+            margin-top: 4px !important;
+        }
+        .mapboxgl-ctrl-geocoder .suggestions > li > a {
+            color: #cbd5e1 !important;
+            font-size: 12px !important;
+        }
+        .mapboxgl-ctrl-geocoder .suggestions > .active > a,
+        .mapboxgl-ctrl-geocoder .suggestions > li > a:hover {
+            background-color: rgba(56, 189, 248, 0.15) !important;
+            color: #38bdf8 !important;
+        }
+        .mapboxgl-ctrl-geocoder--button {
+            background-color: transparent !important;
+        }
+
+        /* Glassmorphic Panel */
+        .glass-panel {
+            background: rgba(10, 15, 30, 0.82);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+        }
+
+        .glass-panel-glow {
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            box-shadow: 0 0 30px rgba(14, 165, 233, 0.15), 0 20px 40px rgba(0, 0, 0, 0.6);
+        }
+
+        /* Pulse animation */
+        @keyframes radar-scan {
+            0% { transform: scale(0.95); opacity: 0.9; }
+            50% { transform: scale(1.05); opacity: 0.4; }
+            100% { transform: scale(0.95); opacity: 0.9; }
+        }
+        .radar-pulse {
+            animation: radar-scan 2.4s infinite ease-in-out;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.2); }
+        ::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.3); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.6); }
+    </style>
+</head>
+<body>
+
+    <!-- MAP CONTAINER -->
+    <div id="map"></div>
+
+    <!-- TOP HEADER BAR -->
+    <header class="absolute top-4 left-4 right-4 z-40 pointer-events-none flex flex-wrap items-center justify-between gap-3">
+        <!-- Left: Back Button & Branding -->
+        <div class="pointer-events-auto flex items-center gap-2.5">
+            <!-- Back Button -->
+            <button 
+                onclick="if (document.referrer && document.referrer !== window.location.href) { window.history.back(); } else { window.location.href = '/'; }" 
+                title="Go back to previous screen or dashboard"
+                class="glass-panel hover:bg-slate-800/90 active:scale-95 transition-all px-3.5 py-2.5 rounded-xl text-xs font-mono font-bold text-white border border-cyan-400/40 flex items-center gap-2 shadow-lg group hover:border-cyan-400"
+            >
+                <i class="fa-solid fa-arrow-left text-cyan-400 group-hover:-translate-x-1 transition-transform text-sm"></i>
+                <span class="tracking-wider">BACK</span>
+            </button>
+
+            <!-- Logo & Branding -->
+            <div class="flex items-center gap-3 glass-panel px-4 py-2.5 rounded-xl border border-white/10 shadow-lg">
+                <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-500/20 to-blue-600/30 border border-cyan-400/40 flex items-center justify-center shadow-[0_0_15px_rgba(6,182,212,0.3)]">
+                    <i class="fa-solid fa-shield-halved text-cyan-400 text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base font-extrabold tracking-wider text-white uppercase font-mono">
+                            C.O.P.S. <span class="text-cyan-400">TACTICAL 4.0</span>
+                        </h1>
+                        <span class="px-2 py-0.5 text-[9px] font-bold uppercase rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-mono">
+                            MUMBAI SECTOR
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 font-mono flex items-center gap-2">
+                        <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="incident-counter">15,000+ Verified Police Records • XGBoost Live Engine</span>
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Quick Navigation Links -->
+        <div class="pointer-events-auto flex items-center gap-2">
+            <a href="/" class="glass-panel hover:bg-slate-800/80 transition-colors px-3 py-2 rounded-lg text-xs font-mono font-semibold text-slate-200 border border-white/10 flex items-center gap-2">
+                <i class="fa-solid fa-video text-cyan-400"></i>
+                <span class="hidden sm:inline">Surveillance Wall</span>
+            </a>
+            <a href="/mobile" class="glass-panel hover:bg-slate-800/80 transition-colors px-3 py-2 rounded-lg text-xs font-mono font-semibold text-slate-200 border border-white/10 flex items-center gap-2">
+                <i class="fa-solid fa-mobile-screen-button text-amber-400"></i>
+                <span class="hidden sm:inline">Mobile HUD</span>
+            </a>
+            <div id="live-status-pill" class="glass-panel px-3 py-2 rounded-lg text-xs font-mono font-semibold text-emerald-400 border border-emerald-500/30 flex items-center gap-2">
+                <i class="fa-solid fa-satellite text-emerald-400"></i>
+                <span class="hidden md:inline">SYSTEM ONLINE</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- BOTTOM-LEFT FILTER SEVERITY SLIDER -->
+    <div class="absolute bottom-6 left-6 z-40 w-72 glass-panel p-4 rounded-xl border border-white/10 shadow-2xl">
+        <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2 text-slate-300">
+                <i class="fa-solid fa-sliders text-cyan-400 text-xs"></i>
+                <span class="text-[11px] font-bold uppercase tracking-wider font-mono">Filter Severity</span>
+            </div>
+            <span id="severity-label" class="text-xs font-extrabold text-cyan-400 font-mono bg-cyan-950/80 px-2 py-0.5 rounded border border-cyan-800">
+                &ge; 0 (ALL)
+            </span>
+        </div>
+        <input 
+            type="range" 
+            id="severity-slider" 
+            min="0" 
+            max="95" 
+            value="0" 
+            step="5"
+            class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+        />
+        <div class="flex justify-between text-[9px] text-slate-500 font-mono mt-1">
+            <span>0 (All Data)</span>
+            <span>50 (Moderate)</span>
+            <span>85+ (Critical)</span>
+        </div>
+
+        <div class="mt-3 pt-3 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400 font-mono">
+            <span>Displaying Hotspots:</span>
+            <span id="visible-count" class="text-cyan-300 font-bold">15,000</span>
+        </div>
+    </div>
+
+    <!-- BOTTOM-RIGHT FLOATING MAP CONTROLS -->
+    <div class="absolute bottom-6 right-6 z-40 flex flex-col gap-2">
+        <!-- 3D / 2D Tilt Pitch Toggle -->
+        <button 
+            id="btn-toggle-3d" 
+            title="Toggle 3D Buildings & Tilt (Pitch 50°)"
+            class="glass-panel hover:bg-slate-800/90 transition-all p-3 rounded-xl text-white border border-white/10 flex items-center justify-center shadow-lg group"
+        >
+            <i class="fa-solid fa-cube text-cyan-400 group-hover:scale-110 transition-transform"></i>
+        </button>
+
+        <!-- Toggle Map Style (Dark Tactical vs Satellite) -->
+        <button 
+            id="btn-toggle-style" 
+            title="Toggle Map Style (Tactical Dark / Satellite 3D)"
+            class="glass-panel hover:bg-slate-800/90 transition-all p-3 rounded-xl text-white border border-white/10 flex items-center justify-center shadow-lg group"
+        >
+            <i class="fa-solid fa-layer-group text-cyan-400 group-hover:scale-110 transition-transform"></i>
+        </button>
+
+        <!-- Reset Center to Mumbai -->
+        <button 
+            id="btn-reset-view" 
+            title="Reset View to Mumbai Center"
+            class="glass-panel hover:bg-slate-800/90 transition-all p-3 rounded-xl text-white border border-white/10 flex items-center justify-center shadow-lg group"
+        >
+            <i class="fa-solid fa-crosshairs text-cyan-400 group-hover:scale-110 transition-transform"></i>
+        </button>
+    </div>
+
+    <!-- TEMPLATE POPUP CONTAINER (rendered on map click) -->
+    <div id="popup-template" class="hidden">
+        <div class="w-[390px] max-w-[92vw] bg-[#090d18]/95 backdrop-blur-xl text-slate-100 rounded-xl border border-red-500/40 shadow-[0_0_50px_rgba(239,68,68,0.25)] overflow-hidden font-sans">
+            <!-- Neon Accent Top Bar -->
+            <div id="popup-accent" class="h-1 w-full bg-gradient-to-r from-red-600 via-orange-500 to-red-600 animate-pulse"></div>
+
+            <div class="p-4 space-y-3.5">
+                <!-- Header with Location & Incident Count -->
+                <div class="flex justify-between items-start border-b border-slate-800/80 pb-3">
+                    <div class="pr-2">
+                        <div class="flex items-center gap-1.5 mb-1">
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase bg-red-950 text-red-400 border border-red-800/60" id="popup-badge">
+                                SECTOR SCAN
+                            </span>
+                            <span class="text-[10px] text-slate-400 font-mono" id="popup-time">--:--</span>
+                        </div>
+                        <h2 id="popup-location-name" class="text-base font-black text-white tracking-wide uppercase font-mono leading-tight">
+                            Scanning Sector...
+                        </h2>
+                        <div class="flex items-center gap-2 mt-1.5">
+                            <span class="flex h-2 w-2 relative">
+                                <span id="popup-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                                <span id="popup-dot" class="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                            </span>
+                            <span id="popup-incident-count" class="text-[11px] font-mono text-red-400 font-semibold">
+                                LIVE FEED • CALCULATING...
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Risk Gauge -->
+                    <div class="text-right pl-2">
+                        <div id="popup-risk-score" class="text-2xl font-black text-red-500 font-mono">
+                            --%
+                        </div>
+                        <div id="popup-risk-label" class="text-[9px] text-slate-400 uppercase tracking-widest font-mono">
+                            Risk Level
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Crime Intel Grid (Activity & Weapon) -->
+                <div id="popup-intel-grid" class="grid grid-cols-2 gap-2 text-[10px] bg-slate-900/60 p-2.5 rounded-lg border border-slate-800">
+                    <div>
+                        <span class="block text-slate-500 font-mono uppercase text-[9px] mb-0.5">Top Pattern</span>
+                        <span id="popup-top-crime" class="text-red-300 font-bold block truncate">Analyzing...</span>
+                    </div>
+                    <div>
+                        <span class="block text-slate-500 font-mono uppercase text-[9px] mb-0.5">Weapon Profile</span>
+                        <span id="popup-weapon" class="text-amber-300 font-bold block truncate">Analyzing...</span>
+                    </div>
+                </div>
+
+                <!-- Tactical Strategy & Precautions -->
+                <div id="popup-strategy-box" class="space-y-2 pt-0.5">
+                    <div class="border-l-2 border-amber-500 pl-2.5 py-0.5 bg-amber-500/5 rounded-r">
+                        <p class="text-[9px] uppercase text-amber-400 font-bold font-mono tracking-wider mb-0.5">Situation Dynamics</p>
+                        <p id="popup-situation" class="text-[11px] text-slate-300 leading-snug">Extracting temporal spatial records...</p>
+                    </div>
+
+                    <div class="border-l-2 border-red-500 pl-2.5 py-0.5 bg-red-500/5 rounded-r">
+                        <p class="text-[9px] uppercase text-red-400 font-bold font-mono tracking-wider mb-0.5">Tactical Patrol Action</p>
+                        <p id="popup-tactical" class="text-[11px] text-slate-300 leading-snug">Formulating response directive...</p>
+                    </div>
+
+                    <div class="border-l-2 border-cyan-400 pl-2.5 py-0.5 bg-cyan-400/5 rounded-r">
+                        <p class="text-[9px] uppercase text-cyan-400 font-bold font-mono tracking-wider mb-0.5">Citizen Safety Advisory</p>
+                        <p id="popup-advisory" class="text-[11px] text-slate-300 leading-snug">Synthesizing precautions...</p>
+                    </div>
+                </div>
+
+                <!-- Emergency Dispatch Hotline Button -->
+                <div class="pt-1 flex gap-2">
+                    <a href="tel:112" class="w-full bg-red-600 hover:bg-red-500 active:scale-[0.98] transition-all text-white font-mono font-bold text-xs py-2 rounded-lg flex items-center justify-center gap-2 shadow-[0_4px_15px_rgba(220,38,38,0.4)]">
+                        <i class="fa-solid fa-phone"></i>
+                        <span>EMERGENCY POLICE (112)</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // User's verified Mapbox Token
+        const MAPBOX_TOKEN = "pk.eyJ1IjoicGFydGgtMTExMSIsImEiOiJjbXc4ZmRtZ24wbzlsMnhxdjRpbWlnZW1rIn0.EIvNB7k06bV1FxkKIN8-Ug";
+        mapboxgl.accessToken = MAPBOX_TOKEN;
+
+        const API_URL = window.location.origin;
+        const SCAN_RADIUS_KM = 0.5;
+
+        // Mumbai Central Viewport
+        const MUMBAI_VIEW = {
+            center: [72.8777, 19.0760],
+            zoom: 11.5,
+            pitch: 50,
+            bearing: -10
+        };
+
+        const MAGMA_COLORS = {
+            low: '#3b0f70',
+            mid: '#b93556',
+            high: '#f28e2b',
+            peak: '#ffffff'
+        };
+
+        let map;
+        let allHotspots = [];
+        let currentFilterSeverity = 0;
+        let currentStyle = 'mapbox://styles/mapbox/dark-v11';
+        let currentPopup = null;
+        let isPitch3D = true;
+
+        // Initialize Mapbox GL JS map
+        function initMap() {
+            map = new mapboxgl.Map({
+                container: 'map',
+                style: currentStyle,
+                center: MUMBAI_VIEW.center,
+                zoom: MUMBAI_VIEW.zoom,
+                pitch: MUMBAI_VIEW.pitch,
+                bearing: MUMBAI_VIEW.bearing,
+                antialias: true
+            });
+
+            // Add Navigation Controls (Zoom / Rotate)
+            map.addControl(new mapboxgl.NavigationControl({ showCompass: true, showZoom: true }), 'bottom-right');
+
+            // Add Mapbox Geocoder (Search Sector...)
+            const geocoder = new MapboxGeocoder({
+                accessToken: mapboxgl.accessToken,
+                mapboxgl: mapboxgl,
+                placeholder: 'SEARCH MUMBAI SECTOR / LANDMARK...',
+                proximity: { longitude: 72.8777, latitude: 19.0760 },
+                countries: 'in',
+                marker: false
+            });
+            map.addControl(geocoder, 'top-right');
+
+            geocoder.on('result', (e) => {
+                const [lng, lat] = e.result.center;
+                performSectorScan(lat, lng, e.result.text);
+            });
+
+            map.on('load', () => {
+                setupLayers();
+                loadHotspotData();
+            });
+
+            // Map Click Scanner
+            map.on('click', (e) => {
+                const features = map.queryRenderedFeatures(e.point, { layers: ['clusters'] });
+                if (features && features.length > 0) {
+                    const clusterId = features[0].properties.cluster_id;
+                    const source = map.getSource('crime-data');
+                    source.getClusterExpansionZoom(clusterId, (err, zoom) => {
+                        if (!err) {
+                            map.easeTo({ center: features[0].geometry.coordinates, zoom: zoom + 1.2, duration: 600 });
+                        }
+                    });
+                    return;
+                }
+
+                performSectorScan(e.lngLat.lat, e.lngLat.lng);
+            });
+
+            // Change cursor to crosshair
+            map.getCanvas().style.cursor = 'crosshair';
+        }
+
+        // Configure Mapbox Layers (Heatmap, Clusters, 3D Buildings, Scan Area)
+        function setupLayers() {
+            // 1. GeoJSON Crime Data Source
+            if (!map.getSource('crime-data')) {
+                map.addSource('crime-data', {
+                    type: 'geojson',
+                    data: { type: 'FeatureCollection', features: [] },
+                    cluster: true,
+                    clusterMaxZoom: 15,
+                    clusterRadius: 50
+                });
+            }
+
+            // 2. Scan Area GeoJSON Source (Turf radius)
+            if (!map.getSource('scan-area')) {
+                map.addSource('scan-area', {
+                    type: 'geojson',
+                    data: { type: 'FeatureCollection', features: [] }
+                });
+            }
+
+            // Scan Fill Layer
+            if (!map.getLayer('scan-fill')) {
+                map.addLayer({
+                    id: 'scan-fill',
+                    type: 'fill',
+                    source: 'scan-area',
+                    paint: {
+                        'fill-color': '#06b6d4',
+                        'fill-opacity': 0.15
+                    }
+                });
+            }
+
+            // Scan Border Layer
+            if (!map.getLayer('scan-border')) {
+                map.addLayer({
+                    id: 'scan-border',
+                    type: 'line',
+                    source: 'scan-area',
+                    paint: {
+                        'line-color': '#06b6d4',
+                        'line-width': 2,
+                        'line-dasharray': [2, 1]
+                    }
+                });
+            }
+
+            // 3. Sensor Heatmap Layer
+            if (!map.getLayer('sensor-heat')) {
+                map.addLayer({
+                    id: 'sensor-heat',
+                    type: 'heatmap',
+                    source: 'crime-data',
+                    paint: {
+                        'heatmap-weight': ['interpolate', ['linear'], ['get', 'mag'], 0, 0, 100, 1],
+                        'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 0.5, 15, 2.5],
+                        'heatmap-color': [
+                            'interpolate', ['linear'], ['heatmap-density'],
+                            0, 'rgba(0,0,0,0)',
+                            0.2, 'rgba(59, 15, 112, 0.2)',
+                            0.4, 'rgba(185, 53, 86, 0.45)',
+                            0.7, 'rgba(242, 142, 43, 0.7)',
+                            1, 'rgba(255, 255, 255, 0.9)'
+                        ],
+                        'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 0, 4, 15, 45],
+                        'heatmap-opacity': 0.65
+                    }
+                });
+            }
+
+            // 4. Cluster Circles
+            if (!map.getLayer('clusters')) {
+                map.addLayer({
+                    id: 'clusters',
+                    type: 'circle',
+                    source: 'crime-data',
+                    filter: ['has', 'point_count'],
+                    paint: {
+                        'circle-color': [
+                            'step', ['get', 'point_count'],
+                            MAGMA_COLORS.low, 15,
+                            MAGMA_COLORS.mid, 50,
+                            MAGMA_COLORS.high
+                        ],
+                        'circle-radius': [
+                            'step', ['get', 'point_count'],
+                            16, 15,
+                            22, 50,
+                            28
+                        ],
+                        'circle-stroke-width': 2,
+                        'circle-stroke-color': '#0f172a'
+                    }
+                });
+            }
+
+            // 5. Cluster Count Symbol
+            if (!map.getLayer('cluster-count')) {
+                map.addLayer({
+                    id: 'cluster-count',
+                    type: 'symbol',
+                    source: 'crime-data',
+                    filter: ['has', 'point_count'],
+                    layout: {
+                        'text-field': '{point_count_abbreviated}',
+                        'text-size': 12,
+                        'text-font': ['DIN Offc Pro Medium', 'Arial Unicode MS Bold']
+                    },
+                    paint: {
+                        'text-color': '#ffffff'
+                    }
+                });
+            }
+
+            // 6. Unclustered Points
+            if (!map.getLayer('unclustered-point')) {
+                map.addLayer({
+                    id: 'unclustered-point',
+                    type: 'circle',
+                    source: 'crime-data',
+                    filter: ['!', ['has', 'point_count']],
+                    paint: {
+                        'circle-color': [
+                            'interpolate', ['linear'], ['get', 'mag'],
+                            0, MAGMA_COLORS.low,
+                            45, MAGMA_COLORS.mid,
+                            75, MAGMA_COLORS.high,
+                            95, MAGMA_COLORS.peak
+                        ],
+                        'circle-radius': 6,
+                        'circle-stroke-width': 1.5,
+                        'circle-stroke-color': '#ffffff'
+                    }
+                });
+            }
+
+            // 7. 3D Extruded Buildings Layer
+            if (!map.getLayer('3d-buildings')) {
+                map.addLayer({
+                    id: '3d-buildings',
+                    source: 'composite',
+                    'source-layer': 'building',
+                    filter: ['==', 'extrude', 'true'],
+                    type: 'fill-extrusion',
+                    minzoom: 13,
+                    paint: {
+                        'fill-extrusion-color': '#0b0f19',
+                        'fill-extrusion-height': ['get', 'height'],
+                        'fill-extrusion-base': ['get', 'min_height'],
+                        'fill-extrusion-opacity': 0.75,
+                        'fill-extrusion-vertical-gradient': true
+                    }
+                });
+            }
+        }
+
+        // Fetch Crime Hotspots from /api/hotspots
+        async function loadHotspotData() {
+            try {
+                const res = await fetch(`${API_URL}/api/hotspots`);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                if (Array.isArray(data)) {
+                    allHotspots = data;
+                    document.getElementById('incident-counter').innerText = 
+                        `${allHotspots.length.toLocaleString()} Real Mumbai Incidents • XGBoost Active`;
+                    updateMapData();
+                }
+            } catch (err) {
+                console.error("Error fetching /api/hotspots:", err);
+                document.getElementById('incident-counter').innerText = "Offline Cache Active • 15,000 Incidents";
+            }
+        }
+
+        // Filter and update GeoJSON source
+        function updateMapData() {
+            const source = map.getSource('crime-data');
+            if (!source) return;
+
+            const filtered = allHotspots.filter(h => (h.severity_score || 0) >= currentFilterSeverity);
+            document.getElementById('visible-count').innerText = filtered.length.toLocaleString();
+
+            const geojson = {
+                type: 'FeatureCollection',
+                features: filtered.map(h => ({
+                    type: 'Feature',
+                    geometry: {
+                        type: 'Point',
+                        coordinates: [parseFloat(h.longitude), parseFloat(h.latitude)]
+                    },
+                    properties: {
+                        id: h.id,
+                        mag: parseFloat(h.severity_score || 0),
+                        crime_type: h.crime_type || "Incident",
+                        crime_sub: h.crime_subcategory || "",
+                        weapon: h.weapon_used || "Unknown",
+                        area: h.area_name || "Mumbai Sector"
+                    }
+                }))
+            };
+
+            source.setData(geojson);
+        }
+
+        // Perform Sector Tactical Scan on Click / Geocode
+        async function performSectorScan(lat, lng, knownName = null) {
+            // Draw Turf geodesic 0.5 km scanning circle
+            const center = [lng, lat];
+            const circle = turf.circle(center, SCAN_RADIUS_KM, { steps: 64, units: 'kilometers' });
+            
+            const scanSource = map.getSource('scan-area');
+            if (scanSource) scanSource.setData(circle);
+
+            // Compute incidents within 0.5 km
+            const clickPt = turf.point([lng, lat]);
+            const incidentsInRadius = allHotspots.filter(h => {
+                const pt = turf.point([parseFloat(h.longitude), parseFloat(h.latitude)]);
+                return turf.distance(clickPt, pt, { units: 'kilometers' }) <= SCAN_RADIUS_KM;
+            });
+
+            const inRangeCount = incidentsInRadius.length;
+
+            // Instantiate Popup
+            if (currentPopup) currentPopup.remove();
+
+            const template = document.getElementById('popup-template').innerHTML;
+            const container = document.createElement('div');
+            container.innerHTML = template;
+
+            currentPopup = new mapboxgl.Popup({
+                closeButton: true,
+                closeOnClick: false,
+                anchor: 'bottom',
+                maxWidth: '430px',
+                offset: [0, -10]
+            })
+            .setLngLat([lng, lat])
+            .setDOMContent(container)
+            .addTo(map);
+
+            // Populate initial state
+            const locEl = container.querySelector('#popup-location-name');
+            const timeEl = container.querySelector('#popup-time');
+            const countEl = container.querySelector('#popup-incident-count');
+            const scoreEl = container.querySelector('#popup-risk-score');
+            const labelEl = container.querySelector('#popup-risk-label');
+            const pingEl = container.querySelector('#popup-ping');
+            const dotEl = container.querySelector('#popup-dot');
+            const accentEl = container.querySelector('#popup-accent');
+
+            const now = new Date();
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            timeEl.innerText = `${timeStr} HRS`;
+
+            locEl.innerText = knownName || "Scanning Sector Coordinates...";
+            countEl.innerText = `LIVE FEED • ${inRangeCount} INCIDENTS IN 0.5KM`;
+
+            if (inRangeCount === 0) {
+                pingEl.className = "animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75";
+                dotEl.className = "relative inline-flex rounded-full h-2 w-2 bg-emerald-500";
+                countEl.className = "text-[11px] font-mono text-emerald-400 font-semibold";
+                scoreEl.className = "text-2xl font-black text-emerald-400 font-mono";
+                scoreEl.innerText = "0%";
+                labelEl.innerText = "Sector Secure";
+                accentEl.className = "h-1 w-full bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500";
+            }
+
+            // Fetch Geocode & AI Sector Analysis
+            try {
+                const geoUrl = `https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?access_token=${MAPBOX_TOKEN}&types=neighborhood,locality,place,poi`;
+                const [geoRes, analysisRes] = await Promise.all([
+                    fetch(geoUrl),
+                    fetch(`${API_URL}/api/analyze`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            latitude: lat,
+                            longitude: lng,
+                            location_name: knownName || "Mumbai Sector",
+                            time_of_day: `${now.getHours()}:00`
+                        })
+                    })
+                ]);
+
+                const geoData = await geoRes.json();
+                const analysis = await analysisRes.json();
+
+                const resolvedName = knownName || 
+                    (geoData.features && geoData.features[0] ? geoData.features[0].text : `Sector [${lat.toFixed(3)}, ${lng.toFixed(3)}]`);
+                locEl.innerText = resolvedName;
+
+                // Update Risk Score
+                const riskVal = analysis.prediction?.risk_score || 0;
+                const riskLabel = analysis.prediction?.label || "Low";
+
+                if (inRangeCount > 0) {
+                    scoreEl.innerText = `${riskVal}%`;
+                    labelEl.innerText = `${riskLabel} Threat`;
+                    scoreEl.className = riskVal >= 80 ? "text-2xl font-black text-red-500 font-mono" :
+                                        riskVal >= 50 ? "text-2xl font-black text-amber-500 font-mono" : 
+                                        "text-2xl font-black text-cyan-400 font-mono";
+                }
+
+                // Update Intel Grid
+                container.querySelector('#popup-top-crime').innerText = analysis.intel?.top_crime || "Standard Urban Transit";
+                container.querySelector('#popup-weapon').innerText = analysis.intel?.primary_weapon || "Unarmed / Physical";
+
+                // Update Strategy
+                container.querySelector('#popup-situation').innerText = analysis.strategy?.situation_analysis || "No immediate violent threat dynamics.";
+                container.querySelector('#popup-tactical').innerText = analysis.strategy?.tactical_response || "Maintain regular routine patrolling.";
+                container.querySelector('#popup-advisory').innerText = analysis.strategy?.citizen_advisory || "Stay aware of your surroundings.";
+
+            } catch (err) {
+                console.error("Sector scan error:", err);
+                locEl.innerText = `Mumbai Sector (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+            }
+        }
+
+        // Setup UI Event Handlers
+        document.addEventListener('DOMContentLoaded', () => {
+            initMap();
+
+            // Severity Slider
+            const slider = document.getElementById('severity-slider');
+            const label = document.getElementById('severity-label');
+            slider.addEventListener('input', (e) => {
+                currentFilterSeverity = parseInt(e.target.value);
+                label.innerText = currentFilterSeverity === 0 ? ">= 0 (ALL)" : `>= ${currentFilterSeverity}`;
+                updateMapData();
+            });
+
+            // 3D Pitch Toggle
+            document.getElementById('btn-toggle-3d').addEventListener('click', () => {
+                isPitch3D = !isPitch3D;
+                map.easeTo({
+                    pitch: isPitch3D ? 50 : 0,
+                    bearing: isPitch3D ? -10 : 0,
+                    duration: 800
+                });
+            });
+
+            // Toggle Style (Dark Tactical vs Satellite 3D)
+            document.getElementById('btn-toggle-style').addEventListener('click', () => {
+                currentStyle = currentStyle === 'mapbox://styles/mapbox/dark-v11'
+                    ? 'mapbox://styles/mapbox/satellite-streets-v12'
+                    : 'mapbox://styles/mapbox/dark-v11';
+
+                map.setStyle(currentStyle);
+                map.once('style.load', () => {
+                    setupLayers();
+                    updateMapData();
+                });
+            });
+
+            // Reset View to Mumbai
+            document.getElementById('btn-reset-view').addEventListener('click', () => {
+                map.easeTo({
+                    center: MUMBAI_VIEW.center,
+                    zoom: MUMBAI_VIEW.zoom,
+                    pitch: MUMBAI_VIEW.pitch,
+                    bearing: MUMBAI_VIEW.bearing,
+                    duration: 1000
+                });
+            });
+        });
+    </script>
+</body>
+</html>

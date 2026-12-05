@@ -1,0 +1,30 @@
+/* Sidebar for the dashboard. Added on top of style.css, does not change existing rules. */
+body.has-side-nav { padding-left: 250px; }
+
+#side-nav {
+  position: fixed; top: 0; left: 0; bottom: 0; width: 230px; z-index: 50;
+  background: #161b22; border-right: 1px solid #30363d; padding: 18px 12px;
+  display: flex; flex-direction: column; gap: 4px; overflow-y: auto;
+}
+#side-nav .sn-brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; color: #e6edf3; text-decoration: none; }
+#side-nav .sn-brand b { font-size: 15px; display: block; }
+#side-nav .sn-brand small { color: #8b949e; font-size: 11px; display: block; }
+#side-nav .sn-label { color: #8b949e; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; padding: 12px 10px 6px; }
+#side-nav a {
+  display: block; padding: 9px 12px; border-radius: 8px; font-size: 14px;
+  color: #8b949e; text-decoration: none; cursor: pointer;
+}
+#side-nav a:hover { background: #1c232d; color: #e6edf3; }
+#side-nav a.active { background: rgba(88,166,255,.14); color: #58a6ff; font-weight: 600; }
+
+/* One section at a time */
+body.has-side-nav .sn-hidden { display: none !important; }
+/* When only one of the two grid cards is visible, let it use the full width */
+body.has-side-nav .main-container.sn-single { grid-template-columns: 1fr; }
+
+@media (max-width: 860px) {
+  body.has-side-nav { padding-left: 20px; padding-top: 64px; }
+  #side-nav { bottom: auto; width: 100%; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; padding: 10px; }
+  #side-nav .sn-label, #side-nav .sn-brand small { display: none; }
+  #side-nav a { white-space: nowrap; }
+}
