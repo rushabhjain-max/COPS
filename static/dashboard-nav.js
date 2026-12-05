@@ -12,7 +12,7 @@
   function build() {
     var nav = document.createElement('nav');
     nav.id = 'side-nav';
-    var html = '<a class="sn-brand" href="/"><span style="font-size:24px">🚨</span><span><b>C.O.P.S. v4.0</b><small>Back to Home</small></span></a>';
+    var html = '<a class="sn-brand" href="/"><span style="font-size:24px">🚨</span><span><b>C.O.P.S.</b><small>Back to Home</small></span></a>';
     html += '<div class="sn-label">Dashboard</div>';
     Object.keys(SECTIONS).forEach(function (k) {
       html += '<a data-sec="' + k + '" href="#' + k + '">' + SECTIONS[k].label + '</a>';
